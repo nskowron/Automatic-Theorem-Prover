@@ -21,7 +21,7 @@ Once Cabal is installed, run:
 cabal install --lib HList
 ```
 
-This downloads the [`Data.HList`](https://hackage.haskell.org/package/HList) package, which is currently the project's **only external dependency**.
+This downloads the [`Data.HList`](https://hackage.haskell.org/package/HList) package, which is the project's **only external dependency**.
 
 ## Project Structure
 
@@ -63,8 +63,6 @@ For example:
 cabal build lib:test
 ```
 
-Don't be surprised if it takes a while - the prover proves in compile time.
-
 ### Open an interactive GHCi session
 
 To compile and load a specific library into GHCi:
@@ -94,7 +92,3 @@ If the script doesn't have executable permissions yet, run:
 ```bash
 chmod +x runTests.sh
 ```
-
-## Project Description
-
-*TODO*
