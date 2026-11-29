@@ -1,193 +1,198 @@
 module Search where
 
-import SearchUtils
-import Proposition
-import ACFp ( F, (:+:), (:-:), (:*:), (:/:), (:^:) )
-import FOL
 import Utils
+import SearchUtils
 import Node
+import Proposition
+import FOL
 
 import Data.Kind ( Type )
-import Data.Type.Nat
+import Data.Type.Nat ( Nat(..) )
 
 
--- -- === Flag === --
--- data Flag = Search -- default, try to apply all inference rules
---     | Find -- try to find node in context, eg. no intro rules
---     | Stop -- used for loop detection
+data Rule = Proj | Intro | Elim
+type Find = '[Proj, Elim]
+type Search = '[Proj, Intro, Elim]
 
+type family TryInfer (rule_order :: [Rule]) (goal :: Type) config (last_node :: Maybe Node) where
 
--- -- === MakeNode === --
--- type family MakeNode (flag :: Flag) (context :: [(Type, Nat)]) (conclusion :: Type) (n :: Nat) (parents :: [([(Type, Nat)], Type)]) :: Maybe Node where
+    TryInfer _ _ _ (Just node) = Just node
+    TryInfer '[] _ _ Nothing = Nothing
 
---     MakeNode flag context conclusion n parents =
---         TryInfer
---             flag
---             -- (If (Member '(context, conclusion) parents)
---             --     Stop
---             --     flag)
---             context
---             conclusion
---             n
---             parents
---             -- (Insert '(context, conclusion) parents)
-             
+    TryInfer (Proj ': rule_order) goal config Nothing =
+        TryInfer rule_order goal config (TryProj Z goal (GetContext config))
 
+    TryInfer (Intro ': rule_order) goal config Nothing =
+        TryInfer rule_order goal config (TryIntro goal config '[])
 
--- -- === Try Infer === --
--- type family TryInfer (flag :: Flag) (context :: [(Type, Nat)]) (conclusion :: Type) (n :: Nat) (parents :: [([(Type, Nat)], Type)]) :: Maybe Node where
+    TryInfer (Elim ': rule_order) goal config Nothing =
+        TryInfer rule_order goal config (TryElim (GetContext config) goal config Nothing)
 
---     TryInfer Search context (a -> b) n parents =
---         TryIntro context (a -> b) n parents
+type family TryProj (n :: Nat) (goal :: Type) (context :: [Type]) where
 
---     TryInfer Search context (Forall x a p) n parents =
---         TryIntro context (Forall x a p) n parents
+    TryProj _ _ '[] = Nothing
+    TryProj n goal (goal ': _) = Just (Project n)
+    TryProj n goal (premise ': context) = TryProj (S n) goal context
 
---     TryInfer Search context (a `And` b) n parents =
---         TryIntro context (a `And` b) n parents
+type family TryIntro (goal :: Type) config (subgoals :: [Maybe Node]) where
 
---     TryInfer Search context (Exists x a p) n parents =
---         TryProject context (Exists x a p)
---         :<|>: TryIntro context (Exists x a p) n parents
---         :<|>: TryElim Search context (Exists x a p) (Premises context) n parents
+    TryIntro _ _ '[Nothing] = Nothing
+    TryIntro _ _ '[Just _, Nothing] = Nothing
 
---     TryInfer Search context conclusion n parents =
---         TryProject context conclusion
---         :<|>: TryIntro context conclusion n parents
---         :<|>: TryElim Search context conclusion (Premises context) n parents
+    -- Intro True --
+    TryIntro True config '[] =
+        Just IntroTrue
 
---     TryInfer Find context conclusion n parents =
---         TryProject context conclusion
---         :<|>: TryElim Find context conclusion (Premises context) n parents
+    -- Intro Impl --
+    TryIntro (a -> b) config '[] =
+        TryIntro (a -> b) config '[TryInfer Search b (Assume a config) Nothing]
 
---     TryInfer Stop _ _ _ _ = Nothing
+    TryIntro (a -> b) config '[Just node] =
+        Just (IntroImpl node)
 
-
--- -- === TryProject === --
--- type family TryProject (context :: [(Type, Nat)]) (conclusion :: Type) where
-
---     TryProject '[] conclusion = Nothing
---     TryProject ('(conclusion, n) ': context) conclusion = Just (Project n)
---     TryProject ('(premise, _) ': context) conclusion = TryProject context conclusion
-
-
--- -- === TryIntro === --
--- type family TryIntro (context :: [(Type, Nat)]) (conclusion :: Type) (n :: Nat) (parents :: [([(Type, Nat)], Type)]) :: Maybe Node where
-
---     TryIntro _ True _ _ =
---         Just IntroTrue
-
---     TryIntro context (a -> b) n parents =
---         IntroImpl
---             :<$>: MakeNode Search (Assume a context) b n parents  
-
---     TryIntro context (a `And` b) n parents =
---         IntroAnd
---             :<$>: MakeNode Search context a n parents
---             :<*>: MakeNode Search context b n parents
-
---     TryIntro context (a `Or` b) n parents =
---         (IntroOrLeft
---             :<$>: MakeNode Search context a n parents)
---         :<|>: (IntroOrRight
---             :<$>: MakeNode Search context b n parents)
-
---     TryIntro context (a :=: a) n parents =
---         Just Reflexivity
-
---     TryIntro context (Forall x a p) n parents =
---         IntroForall
---             :<$>: (IntroPredicate :<$>: MakeNode Search context (Substitute p x (X (S n))) (S n) parents)
-
---     TryIntro context (Exists x a p) n parents =
---         TryIntroExists context (Exists x a p) n n parents
-
---     TryIntro _ _ _ _ = Nothing
-
+    -- Intro And --
+    TryIntro (a `And` b) config '[] =
+        TryIntro (a `And` b) config '[TryInfer Search a config Nothing]
     
--- -- === TryIntroExists === --
--- type family TryIntroExists (context :: [(Type, Nat)]) (conclusion :: Type) (witness :: Nat) (n :: Nat) (parents :: [([(Type, Nat)], Type)]) :: Maybe Node where
+    TryIntro (a `And` b) config '[Just node_left] =
+        TryIntro (a `And` b) config '[Just node_left, TryInfer Search b config Nothing]
 
---     TryIntroExists _ _ Z _ _ = Nothing
+    TryIntro (a `And` b) config '[Just node_left,  Just node_right] =
+        Just (IntroAnd node_left node_right)
 
---     TryIntroExists context (Exists x a p) (S t) n parents =
---         IntroExists (X (S t))
---             :<$>: (IntroPredicate :<$>: MakeNode Search context (Substitute p x (X (S t))) n parents)
---         :<|>: TryIntroExists context (Exists x a p) t n parents
+    -- Intro Or --
+    TryIntro (a `Or` b) config '[] =
+        TryIntroOr (a `Or` b) config '[]
 
+    -- Intro Eq --
+    TryIntro (x :=: x) config '[] =
+        Just Reflexivity
 
--- -- === TryElim === --
--- type family TryElim (flag :: Flag) (context :: [(Type, Nat)]) (conclusion :: Type) (premises :: [Type]) (n :: Nat) (parents :: [([(Type, Nat)], Type)]) :: Maybe Node where
+    -- Intro Forall --
+    TryIntro (Forall x a p) config '[] =
+        TryIntro (Forall x a p) config '[TryInfer Search (Substitute p x (GetNextFV config)) (IncrementFV config) Nothing]
 
---     TryElim flag context a (False ': premises) n parents =
---         ElimFalse
---             :<$>: MakeNode Find context False n parents
---         :<|>: TryElim flag context a premises n parents
+    TryIntro (Forall x a p) config '[Just node] =
+        Just (IntroForall (IntroPredicate node))
 
---     TryElim flag context b ((a -> b) ': premises) n parents =
---         ElimImpl (a -> b)
---             :<$>: MakeNode Find context (a -> b) n parents
---             :<*>: MakeNode Search context a n parents
---         :<|>: TryElim flag context b premises n parents
+    -- Fallback --
+    TryIntro _ _ _ = Nothing
 
---     TryElim flag context c ((a -> b) ': premises) n parents =
---         TryElim flag context c (b ': premises) n parents
+type family TryIntroOr (goal :: Type) config (subgoals :: [Maybe Node]) where
 
---     TryElim flag context a ((a `And` b) ': premises) n parents =
---         ElimAndLeft (a `And` b)
---             :<$>: MakeNode Find context (a `And` b) n parents
---         :<|>: TryElim flag context a premises n parents
+    TryIntroOr (a `Or` b) config '[] =
+        TryIntroOr (a `Or` b) config '[TryInfer Search a config Nothing]
 
---     TryElim flag context b ((a `And` b) ': premises) n parents =
---         ElimAndRight (a `And` b)
---             :<$>: MakeNode Find context (a `And` b) n parents
---         -- :<|>: TryElim flag context b premises n parents
+    TryIntroOr (a `Or` b) config '[Just node] =
+        Just (IntroOrLeft node)
 
---     TryElim flag context c ((a `And` b) ': premises) n parents =
---         TryElim flag context c (a ': b ': premises) n parents  
+    TryIntroOr (a `Or` b) config '[Nothing] =
+        TryIntroOr (a `Or` b) config '[Nothing, TryInfer Search b config Nothing]
 
---     TryElim Search context c ((a `Or` b) ': premises) n parents =
---         ElimOr (a `Or` b)
---             :<$>: MakeNode Find context (a `Or` b) n parents
---             :<*>: MakeNode Search (Assume a (Unassume (a `Or` b) context)) c n parents
---             :<*>: MakeNode Search (Assume b (Unassume (a `Or` b) context)) c n parents
---         :<|>: TryElim Search context c premises n parents
+    TryIntroOr (a `Or` b) config '[Nothing, Just node] =
+        Just (IntroOrRight node)
 
---     TryElim flag context p ((x :=: y) ': premises) n parents =
---         (ElimPredicate (Predicate p x x) :<$>: (ElimEq (x :=: y)
---             :<$>: MakeNode Find context (x :=: y) n parents
---             :<*>: (IntroPredicate :<$>: MakeNode Search context (Substitute p x y) n parents)))
---         :<|>: (ElimPredicate (Predicate p y y) :<$>: (ElimEq (y :=: x)
---             :<$>: (Symmetry :<$>: MakeNode Find context (x :=: y) n parents)
---             :<*>: (IntroPredicate :<$>: MakeNode Search context (Substitute p y x) n parents)))
---         :<|>: TryElim flag context p premises n parents  
+    TryIntroOr _ _ '[Nothing, Nothing] = Nothing
 
---     TryElim flag context c (Forall x a p ': premises) n parents =
---         TryElimForall flag context c (Forall x a p) n n parents
---         :<|>: TryElim flag context c premises n parents
+type family TryElim (context :: [Type]) (goal :: Type) config (last_node :: Maybe Node) where
 
---     TryElim Search context c (Exists x a p ': premises) n parents =
---         ElimExists (Exists x a p)
---             :<$>: MakeNode Find context (Exists x a p) n parents
---             :<*>: (ElimPredicateContext (Predicate p x (X (S n)))
---                 :<$>: TryProject context (Predicate p x (X (S n)))
---                 :<*>: MakeNode Search (Assume (Substitute p x (X (S n))) (Unassume (Exists x a p) context)) c (S n) parents)
---         :<|>: TryElim Search context c premises n parents
+    TryElim _ _ _ (Just node) = Just node
+    TryElim '[] _ _ Nothing = Nothing
 
---     TryElim flag context conclusion (premise ': premises) n parents =
---         TryElim flag context conclusion premises n parents
+    TryElim ((a -> b) ': context) goal config Nothing =
+        TryElim (b ': context) goal config (TryElimPremise (If (Member (a -> b) (GetTabu config)) True (a -> b)) goal config '[])
 
---     TryElim _ _ _ _ _ _ = Nothing
+    TryElim ((a `And` b) ': context) goal config Nothing =
+        TryElim (a ': b ': context) goal config (TryElimPremise (If (Member (a `And` b) (GetTabu config)) True (a `And` b)) goal config '[])
 
--- type family TryElimForall (flag :: Flag) (context :: [(Type, Nat)]) (conclusion :: Type) (premise :: Type) (target :: Nat) (n :: Nat) (parents :: [([(Type, Nat)], Type)]) :: Maybe Node where
+    TryElim (p ': context) goal config Nothing =
+        TryElim context goal config (TryElimPremise (If (Member p (GetTabu config)) True p) goal config '[])
 
---     TryElimForall _ _ _ _ Z _ _ = Nothing
+type family TryElimPremise (full_premise :: Type) (goal :: Type) config (subgoals :: [Maybe Node]) where
 
---     TryElimForall flag context c (Forall x a p) (S t) n parents =
---         If (Equal (Substitute p x (X (S t))) c)
---             (ElimPredicate (Predicate p x (X (S t))) :<$>: (ElimForall
---                 :<$>: MakeNode Find context (Forall x a p) n parents))
---             (TryElim flag context c '[Substitute x p (X (S t))] n parents)
---         :<|>: TryElimForall flag context c (Forall x a p) t n parents
+    -- Subgoal Search Failed --
+    TryElimPremise _ _ _ '[Nothing] = Nothing
+    TryElimPremise _ _ _ '[Just _, Nothing] = Nothing
+    TryElimPremise _ _ _ '[Just _, Just _, Nothing] = Nothing
 
-    
+    -- Elim False --
+    TryElimPremise False goal config '[] =
+        TryElimPremise False goal config '[TryInfer Find False config Nothing]
+
+    TryElimPremise False goal config '[Just node] =
+        Just (ElimFalse node)
+
+    -- Elim Impl --
+    TryElimPremise (a -> b) b config '[] =
+        TryElimPremise (a -> b) b config '[TryInfer Find (a -> b) config Nothing]
+
+    TryElimPremise (a -> b) b config '[Just node_impl] =
+        TryElimPremise (a -> b) b config '[Just node_impl, TryInfer Search a config Nothing]
+
+    TryElimPremise (a -> b) b config '[Just node_impl, Just node_arg] =
+        Just (ElimImpl (a -> b) node_impl node_arg)
+
+    -- Elim And Left --
+    TryElimPremise (a `And` b) a config '[] =
+        TryElimPremise (a `And` b) a config '[TryInfer Find (a `And` b) config Nothing]
+
+    TryElimPremise (a `And` b) a config '[Just node] =
+        Just (ElimAndLeft (a `And` b) node)
+
+    -- Elim And Right --
+    TryElimPremise (a `And` b) b config '[] =
+        TryElimPremise (a `And` b) b config '[TryInfer Find (a `And` b) config Nothing]
+
+    TryElimPremise (a `And` b) b config '[Just node] =
+        Just (ElimAndRight (a `And` b) node)
+
+    -- Elim Or --
+    TryElimPremise (a `Or` b) goal config '[] =
+        TryElimPremise (a `Or` b) goal (Unassume (a `Or` b) config) '[TryInfer Find (a `Or` b) config Nothing]
+
+    TryElimPremise (a `Or` b) goal config '[Just node_or] =
+        TryElimPremise (a `Or` b) goal config '[Just node_or, TryInfer Search goal (Assume a config) Nothing]
+
+    TryElimPremise (a `Or` b) goal config '[Just node_or, Just node_left] =
+        TryElimPremise (a `Or` b) goal config '[Just node_or,  Just node_left, TryInfer Search goal (Assume b config) Nothing]
+
+    TryElimPremise (a `Or` b) goal config '[Just node_or, Just node_left, Just node_right] =
+        Just (ElimOr (a `Or` b) node_or node_left node_right)
+
+    -- Elim Eq --
+    TryElimPremise (x :=: y) goal config '[] =
+        TryElimEq (x :=: y) goal config '[]
+
+    -- Elim Exists --
+    TryElimPremise (Exists x a p) goal config '[] =
+        TryElimPremise (Exists x a p) goal (Unassume (Exists x a p) config) '[TryInfer Find (Exists x a p) (Unassume (Exists x a p) config) Nothing]
+
+    TryElimPremise (Exists x a p) goal config '[Just node_exists] =
+        TryElimPremise (Exists x a p) goal config '[Just node_exists, TryInfer Search goal (Assume (Substitute p x (GetNextFV config)) (IncrementFV config)) Nothing]
+
+    TryElimPremise (Exists x a p) goal config '[Just node_exists, Just node_c] =
+        Just (ElimExists (Exists x a p) node_exists node_c)
+
+    -- Fallback --
+    TryElimPremise _ _ _ _ = Nothing
+
+type family TryElimEq (premise :: Type) (goal :: Type) config (subgoals :: [Maybe Node]) where
+
+    TryElimEq (x :=: y) goal config '[Nothing] = Nothing
+
+    TryElimEq (x :=: y) goal config '[] =
+        TryElimEq (x :=: y) goal (Unassume (x :=: y) config) '[TryInfer Find (x :=: y) (Unassume (x :=: y) config) Nothing]
+
+    TryElimEq (x :=: y) goal config '[Just node_eq] =
+        TryElimEq (x :=: y) goal config '[Just node_eq, TryInfer Search (Substitute goal x y) config Nothing]
+
+    TryElimEq (x :=: y) goal config '[Just node_eq, Just node_pred] =
+        Just (ElimPredicate (Predicate goal x x) (ElimEq (x :=: y) node_eq (IntroPredicate node_pred)))
+
+    TryElimEq (x :=: y) goal config '[Just node_eq, Nothing] =
+        TryElimEq (x :=: y) goal config '[Just node_eq, Nothing, TryInfer Search (Substitute goal y x) config Nothing]
+
+    TryElimEq (x :=: y) goal config '[Just node_eq, Nothing, Just node_pred] =
+        Just (ElimPredicate (Predicate goal y y) (ElimEq (y :=: x) (Symmetry node_eq) (IntroPredicate node_pred)))
+
+    TryElimEq (x :=: y) goal config '[Just node_eq, Nothing, Nothing] = Nothing

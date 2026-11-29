@@ -3,13 +3,8 @@ module FOL where
 import Utils
 import Proposition
 
-import ACFp ( F, (:+:), (:-:), (:*:), (:/:), (:^:) )
-import qualified ACFp ( Eval )
-
 import Data.Kind ( Type )
 import Data.Type.Equality ( (:~:)(..) )
-import Data.Proxy ( Proxy(..) )
-import GHC.TypeLits ( Symbol )
 
 
 -- === Equals === --

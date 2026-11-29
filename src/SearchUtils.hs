@@ -5,7 +5,7 @@ import Proposition
 import FOL
 
 import Data.Kind ( Type )
-import Data.Type.Nat
+import Data.Type.Nat ( Nat(..) )
 
 
 -- === FV X === --
@@ -58,23 +58,8 @@ type family Apply (p :: Type) (env :: [(Type, Type)]) where
     Apply p env = p
 
 
--- === Utils === --
+-- === Map === --
 type family Map k e m where
     Map (X n) e m = m
     Map k e ('(x, k) ': m) = '(x, e) ': m
     Map k e ('(x, f) ': m) = '(x, f) ': Map k e m
-
--- type family Assume p c where
---     Assume True '[] = '[]
---     Assume p '[] = '[ '(p, Z) ]
---     Assume p ('(p, n) ': c) = '(p, S n) ': Assume True c
---     Assume p ('(q, n) ': c) = '(q, S n) ': Assume p c
-
--- type family Unassume p c where
---     Unassume p '[] = '[]
---     Unassume p ('(p, _) ': c) = Unassume p c
---     Unassume p ('(q, n) ': c) = '(Substitute q p True, n) ': Unassume p c
-
--- type family Premises c where
---     Premises '[] = '[]
---     Premises ('(p, _) ': c) = p ': Premises c

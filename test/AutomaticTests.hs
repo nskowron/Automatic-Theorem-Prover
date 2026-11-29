@@ -1,12 +1,10 @@
 module AutomaticTests where
 
 import Proposition
-import ACFp
 import FOL
 import Prover
 
 import Data.Kind ( Type )
-import GHC.TypeLits ( Symbol )
 
 
 -- === Propositional Symbols === --
@@ -88,17 +86,8 @@ _ = prove @(Forall X Var (Forall Y Var (Forall X Var (X :=: X))))
 _ = prove @(Forall X Var (Forall Y Var ((X :=: Y) -> Forall Z Var (X :=: Y))))
 _ = prove @(Forall X Var (Forall Y Var ((X :=: Y) -> Forall Z Var (Y :=: X))))
 
--- _ = prove @(Forall X Var (Forall Y Var (Forall Z Var (X :=: Z) -> (X :=: Y))))
--- _ = prove @(Forall X Var (Forall Y Var (Forall Z Var ((X :=: Z) -> (Z :=: Y)) -> (X :=: Y))))
-
--- _ = prove @(Forall X Var (Exists Y Var (Y :=: X)))
--- _ = prove @(Forall X Var (Exists Y Var ((X :=: Y) `And` (Y :=: X))))
--- _ = prove @(Forall X Var (Exists Y Var ((X :=: X) `And` (Y :=: Y))))
-
 _ = prove @(Exists X Var (X :=: X) -> Exists X Var (X :=: X))
-
 _ = prove @(Forall X Var (Forall Y Var (Exists Z Var ((X :=: Z) `And` (Y :=: Z)) -> (X :=: Y))))
--- _ = prove @(Forall X Var (Exists Y Var (Forall Z Var ((X :=: Y) `And` (Y :=: Z)))) -> Forall X Var (Forall Y Var (X :=: Y)))
 
 _ = prove @(Forall X Var (Forall Y Var (Not ((X :=: Y) `And` Not (X :=: Y)))))
 _ = prove @(Forall X Var (Forall Y Var (((X :=: Y) -> False) -> Not (X :=: Y))))
@@ -109,4 +98,3 @@ _ = prove @(Forall X Var (Forall Y Var (Forall Z Var ((X :=: Y) -> ((Z :=: X) ->
 
 _ = prove @(Forall X Var (Forall Y Var (Forall Z Var (Forall W Var ((X :=: Y) -> (X :=: Z `And` Y :=: W) -> (Y :=: Z `And` Y :=: W))))))
 _ = prove @(Forall X Var (Forall Y Var (Forall Z Var (Forall X Var ((X :=: Y) -> (X :=: Z `Or` Y :=: W) -> (X :=: Z `Or` X :=: W))))))
--- _ = prove @(Forall Z Var ((Forall X Var ((Forall Y Var ((Not (X :=: Y)) -> A)) -> A)) -> A))

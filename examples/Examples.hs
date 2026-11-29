@@ -3,8 +3,6 @@ module Examples where
 import Proposition
 import Prover
 
-import Prelude hiding ( (>>=), (>>) )
-
 
 -- === Proving Using the Search Engine === --
 
@@ -16,10 +14,10 @@ data B
 type T1 = (False -> True)
 
 -- and try to prove it:
-p1 = Prover.prove @T1 -- p1 :: T1
+p1 = prove @T1 -- p1 :: T1
 
 -- or prove a proposition directly:
-p2 = Prover.prove @(A -> B -> (A `And` B))
+p2 = prove @(A -> B -> (A `And` B))
 
 -- p1 and p2 are objects of given types (proofs of given propositions)
 -- but we don't have to load the proof to any object, we can just

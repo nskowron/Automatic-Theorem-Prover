@@ -7,10 +7,9 @@ import FOL
 
 import Data.HList ( HList(..), hHead, hTail )
 import Data.Kind ( Type )
-import Data.Proxy ( Proxy(..) )
 import Data.Type.Equality ( (:~:)(..) )
+import Data.Type.Nat ( Nat(..) )
 import Data.Void ( absurd )
-import Data.Type.Nat
 
 
 -- === Node === --
@@ -37,11 +36,8 @@ data Node where
 
     IntroPredicate :: Node -> Node
     IntroForall :: Node -> Node
-    IntroExists :: Type -> Node -> Node
 
     ElimPredicate :: Type -> Node -> Node
-    ElimPredicateContext :: Type -> Node -> Node -> Node
-    ElimForall :: Node -> Node
     ElimExists :: Type -> Node -> Node -> Node
 
 
@@ -152,12 +148,6 @@ instance
     ) => Inferable (IntroForall node) ('(X n, s) ': env) context (Forall x a p) where
     infer ctxt = Forall $ infer @node @('(X (S n), x) ': '(X n, s) ': env) @context ctxt
 
-instance
-    ( a t ~ Apply type_witness env
-    , Inferable node env context (Predicate p x (a t))
-    ) => Inferable (IntroExists type_witness node) env context (Exists x a p) where
-    infer ctxt = Exists $ infer @node @env @context @(Predicate p x (a t)) ctxt
-
 instance {-# OVERLAPPABLE #-}
     ( Predicate p x t ~ Apply type_pred env
     , Substitute p x t ~ pt
@@ -177,12 +167,6 @@ instance {-# OVERLAPPABLE #-}
     infer (HCons (Predicate p) ctxt) = infer @node @(Map x t env) @(Substitute p x t ': context) @pt (HCons p ctxt)
 
 instance
-    ( Inferable node env context (Forall x a p)
-    ) => Inferable (ElimForall node) env context (Predicate p x (a t)) where
-    infer ctxt = case infer @node @env @context @(Forall x a p) ctxt of
-        (Forall p) -> p
-
-instance
     ( Exists x a p ~ Apply type_exists ('(X n, s) ': env)
     , Inferable node_exists ('(X n, s) ': env) context (Exists x a p)
     , forall t. Inferable node_c ('(X (S n), x) ': '(X n, s) ': env) (Predicate p x (a t) ': context) c
@@ -194,11 +178,6 @@ instance
 -- === ShowType === --
 class ShowNode (node :: Node) (var :: Nat) (context :: [Type]) (conclusion :: Type) where
     showNode :: Int -> String
-
-instance 
-    ( ShowNode node Z '[] conclusion
-    ) => ShowType ('(node, conclusion) :: (Node, Type)) where
-    showType = showNode @node @Z @'[] @conclusion 0
 
 
 -- === Unprovable === --
@@ -289,10 +268,10 @@ instance
 
 instance
     ( ShowNode node_eq n context (x :=: y)
-    , ShowNode node_p n context (Substitute p y x)
-    ) => ShowNode (ElimEq (x :=: y) node_eq node_p) n context p where
+    , ShowNode node_p n context (Predicate p a y)
+    ) => ShowNode (ElimEq (x :=: y) node_eq node_p) n context (Predicate p a x) where
     showNode x = "case (" ++ showNode @node_eq @n @context @(x :=: y) x ++ ") of { " ++
-        "Refl -> (" ++ showNode @node_p @n @context @(Substitute p y x) x ++ ") }"
+        "Refl -> (" ++ showNode @node_p @n @context @(Predicate p a y) x ++ ") }"
 
 instance
     ( ShowNode node n context (Substitute p x t)
@@ -304,14 +283,16 @@ instance
     ) => ShowNode (IntroForall node) n context (Forall x a p) where
     showNode x = "Forall (" ++ showNode @node @(S n) @context @(Predicate p x (X (S n))) x ++ ")"
 
--- instance
---     ( ShowNode node context (Substitute p (Var x) t)
---     ) => ShowNode (IntroExists t node) context (Exists x p) where
---     showNode x = "Exists (" ++ showNode @node @context @(Substitute p (Var x) t) x ++ ")"
+instance
+    ( Substitute p x t ~ pt
+    , ShowNode node n context (Predicate p x t)
+    ) => ShowNode (ElimPredicate (Predicate p x t) node) n context pt where
+    showNode x = "case (" ++ showNode @node @n @context @(Predicate p x t) x ++ ") of { " ++
+        "(Predicate p) -> p }"
 
--- instance
---     ( ShowNode node_exists context (Exists x p)
---     , ShowNode node_c (p ': context) c
---     ) => ShowNode (ElimExists (Exists x p) s node_exists node_c) context c where
---     showNode x = "case (" ++ showNode @node_exists @context @(Exists x p) x ++ ") of { " ++
---         "(Exists x" ++ show (x + 1) ++ ") -> (" ++ showNode @node_c @(p ': context) @c (x + 1) ++ ")"
+instance
+    ( ShowNode node_exists n context (Exists x a p)
+    , ShowNode node_c (S n) (Substitute p x (X (S n)) ': context) c
+    ) => ShowNode (ElimExists (Exists x a p) node_exists node_c) n context c where
+    showNode x = "case (" ++ showNode @node_exists @n @context @(Exists x a p) x ++ ") of { " ++
+        "(Exists (Predicate x" ++ show (x + 1) ++ ")) -> (" ++ showNode @node_c @(S n) @(Substitute p x (X (S n)) ': context) @c (x + 1) ++ ")"

@@ -6,27 +6,25 @@ import Proposition
 import FOL
 import Node
 import Search
-import NewSearch
 
 import Data.HList ( HList( HNil ) )
 import Data.Kind ( Type )
-import Data.Type.Nat
+import Data.Type.Nat ( Nat(..) )
 
 
 -- === Provable === --
 class Provable a where
     prove :: a
-    -- emit :: IO ()
+    emit :: IO ()
 
 instance 
-    ( parents ~ '[]
-    , context ~ '[]
+    ( context ~ '[]
     , fv ~ X Z
     , env ~ '[ '(fv, True) ]
     , config ~ Config context context fv
     , tree ~ FromMaybe Unprovable (TryInfer '[Intro] proposition config Nothing)
-    , Inferable tree env '[] proposition
-    -- , ShowType '(tree, proposition)
+    , Inferable tree env context proposition
+    , ShowNode tree Z context proposition
     ) => Provable proposition where
     prove = infer @tree @env @context @proposition HNil
-    -- emit = putStrLn $ showType @'(tree, proposition)
+    emit = putStrLn $ showNode @tree @Z @context @proposition 0

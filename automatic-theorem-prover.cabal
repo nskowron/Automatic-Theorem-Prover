@@ -7,15 +7,12 @@ library prover
   exposed-modules:
     Proposition
     FOL
-    ACFp
     Node
     Prover
     Search
-    NewSearch
   default-extensions:
     AllowAmbiguousTypes
     DataKinds
-    NoStarIsType
     QuantifiedConstraints
     TypeFamilies
     UndecidableInstances

@@ -1,7 +1,5 @@
 module Proposition where
 
--- import Utils
-
 import Data.Void ( Void )
 
 
