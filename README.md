@@ -15,13 +15,13 @@ The easiest way to install both is through **[GHCup](https://www.haskell.org/ghc
 
 ### Libraries
 
-Once Cabal is installed, run:
+The libraries should get installed automatically during build, but in case they don't you should use the following command:
 
 ```bash
-cabal install --lib HList
+cabal install --lib HList data-debruijn
 ```
 
-This downloads the [`Data.HList`](https://hackage.haskell.org/package/HList) package, which is the project's **only external dependency**.
+This downloads the [`HList`](https://hackage.haskell.org/package/HList) and [`data-debruijn`](https://hackage.haskell.org/package/data-debruijn) packages, which are the project's **only external dependencies**.
 
 ## Project Structure
 
