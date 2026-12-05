@@ -1,4 +1,4 @@
-module AutomaticTests where
+module Tests where
 
 import Proposition
 import FOL
@@ -11,6 +11,7 @@ import Data.Kind ( Type )
 data A
 data B
 data C
+data D
 
 -- === Propositional Logic === --
 _ = prove @True
@@ -58,6 +59,11 @@ _ = prove @(Not (A `And` False))
 
 _ = prove @((A `Or` B) -> (A -> C) -> (B -> C) -> C)
 _ = prove @((A -> C) -> (B -> C) -> (A `Or` B) -> C)
+
+_ = prove @(((A `Or` (A -> False)) -> False) -> False)
+_ = prove @(((C -> B) -> (A `Or` B)) -> ((C -> (A `Or` B)) -> ((A -> B) -> ((A -> D) -> ((B -> D) -> D)))))
+
+_ = prove @((((A -> B) `And` (B -> A)) -> (A `And` (B `And` C))) -> ((((B -> C) `And` (C -> B)) -> (A `And` (B `And` C))) -> ((((C -> A) `And` (A -> C)) -> (A `And` (B `And` C))) -> (A `And` (B `And` C)))))
 
 
 -- === First-Order Variables === --

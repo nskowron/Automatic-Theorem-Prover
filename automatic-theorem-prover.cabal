@@ -27,11 +27,9 @@ library prover
 library test
   hs-source-dirs: test
   exposed-modules:
-    AutomaticTests
+    Tests
   default-extensions:
     DataKinds
-  ghc-options:
-    -freduction-depth=40000
   build-depends:
     base,
     prover

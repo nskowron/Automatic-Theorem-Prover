@@ -21,8 +21,8 @@ instance
     ( context ~ '[]
     , fv ~ X Z
     , env ~ '[ '(fv, True) ]
-    , config ~ Config context context fv
-    , tree ~ FromMaybe Unprovable (TryInfer '[Intro] proposition config Nothing)
+    , config ~ Config context '[] '[] fv Async
+    , tree ~ FromMaybe Unprovable (TryInfer Search proposition config)
     , Inferable tree env context proposition
     , ShowNode tree Z context proposition
     ) => Provable proposition where

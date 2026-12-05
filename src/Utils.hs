@@ -24,5 +24,10 @@ type family FromMaybe d a where
     FromMaybe _ (Just a) = a
 
 type family Get k m where
+    Get k '[] = k
     Get k ('(k, e) ': m) = e
     Get k ('(l, e) ': m) = Get k m
+
+type family Concat l1 l2 where
+    Concat '[] l2 = l2
+    Concat (l ': ls) l2 = l ': Concat ls l2
